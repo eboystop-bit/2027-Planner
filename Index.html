@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#141210" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>2027 Planner</title>
+  <style>
+    :root {
+      --bg: #111214;
+      --panel: #17191d;
+      --panel-2: #1d2026;
+      --border: #2a2e37;
+      --text: #eef0f4;
+      --muted: #98a0b0;
+      --accent: #e59a3c;
+      --ok: #38b27b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+      padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.2rem; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    }
+    h2 { margin: 0 0 10px; font-size: 1rem; }
+    input, button, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 10px; font-size: 0.92rem;
+    }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #141210; border-color: var(--accent); font-weight: 600; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tab.active { border-color: var(--accent); color: var(--accent); }
+    ul { list-style: none; padding: 0; margin: 8px 0 0; }
+    li {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 0; border-bottom: 1px solid var(--border);
+    }
+    li:last-child { border-bottom: none; }
+    .done { text-decoration: line-through; color: var(--muted); }
+    .bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .bar > div { height: 100%; background: var(--accent); width: 0%; transition: width .2s; }
+    .pill { font-size: 0.78rem; padding: 2px 7px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>2027 Planner</h1>
+        <div class="muted" id="todayLabel"></div>
+      </div>
+      <div class="row">
+        <span class="pill" id="scorePill">Score: 0%</span>
+        <button id="exportBtn" type="button">JSON Export</button>
+        <button id="importBtn" type="button">JSON Import</button>
+        <input id="importFile" type="file" accept="application/json" class="hidden" />
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Bijbelleesplan (HTB)</h2>
+        <div id="bibleRef" style="font-weight:600;"></div>
+        <div class="muted" id="bibleTheme" style="margin:4px 0 10px;"></div>
+        <div class="row">
+          <a id="bibleLink" target="_blank" rel="noopener"><button class="primary" type="button">Open in YouVersion</button></a>
+          <button id="bibleReadBtn" type="button">Markeer gelezen</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Spaardoel 2027 (€10.000)</h2>
+        <div id="savingsText" style="font-weight:600;"></div>
+        <div class="bar"><div id="savingsBar"></div></div>
+        <div class="row">
+          <button type="button" data-save="100">+€100</button>
+          <button type="button" data-save="250">+€250</button>
+          <button type="button" data-save="833">+€833</button>
+        </div>
+        <div class="muted" id="milestones" style="margin-top:8px;"></div>
+      </section>
+
+      <section class="card">
+        <h2>To-do</h2>
+        <form id="todoForm" class="row">
+          <input id="todoInput" type="text" placeholder="Nieuwe taak..." style="flex:1;" required />
+          <button class="primary" type="submit">Toevoegen</button>
+        </form>
+        <ul id="todoList"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Boodschappen</h2>
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="list">Lijst</button>
+          <button type="button" class="tab" data-tab="pantry">Voorraad</button>
+          <button type="button" class="tab" data-tab="recipes">Gerechten</button>
+        </div>
+
+        <div id="tab-list">
+          <form id="shopForm" class="row">
+            <input id="shopInput" type="text" placeholder="Product toevoegen..." style="flex:1;" required />
+            <button class="primary" type="submit">Voeg toe</button>
+          </form>
+          <ul id="shopList"></ul>
+        </div>
+
+        <div id="tab-pantry" class="hidden">
+          <form id="pantryForm" class="row">
+            <input id="pantryName" type="text" placeholder="In voorraad..." style="flex:1;" required />
+            <input id="pantryDays" type="number" min="1" max="365" value="7" style="width:76px;" />
+            <button class="primary" type="submit">Bewaar</button>
+          </form>
+          <ul id="pantryList"></ul>
+        </div>
+
+        <div id="tab-recipes" class="hidden">
+          <div class="muted">Gebaseerd op je huidige voorraad:</div>
+          <ul id="recipeList"></ul>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Studie & Deadlines (.ics)</h2>
+        <div class="row">
+          <input id="icsInput" type="file" accept=".ics,text/calendar" />
+          <input id="icsFilter" type="text" placeholder="Filter op vak..." style="flex:1;" />
+        </div>
+        <ul id="icsList"></ul>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "planner_2027_v1";
+    const USFM = { "romeinen": "ROM", "johannes": "JHN", "hebreeën": "HEB", "efeziërs": "EPH", "psalm": "PSA" };
+    const PLAN = [
+      { ref: "Romeinen 1:1-17", theme: "Geroepen en niet beschaamd over het evangelie." },
+      { ref: "Romeinen 8:1-17", theme: "Leven door de Geest en zoonschap." },
+      { ref: "Johannes 1:1-18", theme: "Het Woord is mens geworden." },
+      { ref: "Hebreeën 11:1-16", theme: "Geloof als zekerheid en uithoudingsvermogen." },
+      { ref: "Efeziërs 1:3-14", theme: "Geestelijke zegeningen in Christus." }
+    ];
+    const RECIPES = [
+      { name: "Pasta met knoflook & tomaat", items: ["pasta", "tomaat", "knoflook"] },
+      { name: "Roerbakrijst met groenten", items: ["rijst", "groenten", "sojasaus"] },
+      { name: "Wraps met bonen & kaas", items: ["wraps", "bonen", "kaas"] }
+    ];
+
+    const defaultState = () => ({
+      savings: 0,
+      bibleReadDays: [],
+      todos: [],
+      shop: [],
+      pantry: [],
+      deadlines: []
+    });
+
+    let state = loadState();
+    function loadState() {
+      try { return { ...defaultState(), ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") }; }
+      catch { return defaultState(); }
+    }
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function todayKey() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function bibleUrl(ref) {
+      const m = ref.trim().match(/^([A-Za-zÀ-ÿ]+)\s+(\d+)/);
+      const book = m ? (USFM[m[1].toLowerCase()] || "ROM") : "ROM";
+      const ch = m ? m[2] : "1";
+      return `https://www.bible.com/bible/75/${book}.${ch}.HTB`;
+    }
+
+    function parseICS(text) {
+      const events = [];
+      const blocks = text.split("BEGIN:VEVENT").slice(1);
+      for (const b of blocks) {
+        const sum = (b.match(/SUMMARY:([^\r\n]+)/) || [])[1] || "Deadline";
+        const dt = (b.match(/DTSTART[^:]*:([^\r\n]+)/) || [])[1] || "";
+        events.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), title: sum.trim(), date: dt.slice(0, 8), done: false });
+      }
+      return events;
+    }
+
+    function render() {
+      const key = todayKey();
+      document.getElementById("todayLabel").textContent = `Vandaag: ${key}`;
+
+      const dayIdx = Math.floor((Date.now() - new Date("2027-01-01").getTime()) / 86400000);
+      const item = PLAN[((dayIdx % PLAN.length) + PLAN.length) % PLAN.length];
+      document.getElementById("bibleRef").textContent = item.ref;
+      document.getElementById("bibleTheme").textContent = item.theme;
+      document.getElementById("bibleLink").href = bibleUrl(item.ref);
+      const isRead = state.bibleReadDays.includes(key);
+      document.getElementById("bibleReadBtn").textContent = isRead ? "Gelezen vandaag ✓" : "Markeer gelezen";
+
+      const goal = 10000;
+      const pct = Math.min(100, Math.round((state.savings / goal) * 100));
+      document.getElementById("savingsText").textContent = `€${state.savings} / €${goal} (${pct}%)`;
+      document.getElementById("savingsBar").style.width = `${pct}%`;
+      document.getElementById("milestones").textContent =
+        [25, 50, 75, 100].map(m => `${pct >= m ? "✓" : "○"} ${m}%`).join("  •  ");
+
+      const todoDone = state.todos.filter(t => t.done).length;
+      const score = Math.min(100, (isRead ? 40 : 0) + (state.todos.length ? Math.round((todoDone / state.todos.length) * 60) : 0));
+      document.getElementById("scorePill").textContent = `Score: ${score}%`;
+
+      const todoUl = document.getElementById("todoList");
+      todoUl.innerHTML = "";
+      state.todos.forEach((t, i) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="${t.done ? "done" : ""}">${t.text}</span><span class="row"><button data-td="${i}">✓</button><button data-tx="${i}">×</button></span>`;
+        todoUl.appendChild(li);
+      });
+
+      const shopUl = document.getElementById("shopList");
+      shopUl.innerHTML = "";
+      state.shop.forEach((s, i) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${s}</span><button data-sm="${i}">Naar voorraad</button>`;
+        shopUl.appendChild(li);
+      });
+
+      const pantryUl = document.getElementById("pantryList");
+      pantryUl.innerHTML = "";
+      const now = Date.now();
+      state.pantry.forEach((p, i) => {
+        const daysLeft = Math.max(0, Math.ceil((p.expires - now) / 86400000));
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${p.name} <span class="muted">(gem. ${p.days}d • nog ${daysLeft}d)</span></span><button data-px="${i}">×</button>`;
+        pantryUl.appendChild(li);
+      });
+
+      const pantryNames = state.pantry.map(p => p.name.toLowerCase());
+      const recUl = document.getElementById("recipeList");
+      recUl.innerHTML = "";
+      RECIPES.forEach(r => {
+        const missing = r.items.filter(it => !pantryNames.some(pn => pn.includes(it)));
+        const li = document.createElement("li");
+        li.innerHTML = `<div><strong>${r.name}</strong><div class="muted">${missing.length ? "Mist: " + missing.join(", ") : "Alles in huis"}</div></div>` +
+          (missing.length ? `<button data-miss="${missing.join(",")}">+ Mist</button>` : "");
+        recUl.appendChild(li);
+      });
+
+      const q = document.getElementById("icsFilter").value.trim().toLowerCase();
+      const icsUl = document.getElementById("icsList");
+      icsUl.innerHTML = "";
+      state.deadlines
+        .filter(d => !q || d.title.toLowerCase().includes(q))
+        .forEach(d => {
+          const li = document.createElement("li");
+          li.innerHTML = `<span class="${d.done ? "done" : ""}">${d.title} <span class="muted">(${d.date || ""})</span></span><button data-id="${d.id}">✓</button>`;
+          icsUl.appendChild(li);
+        });
+    }
+
+    document.getElementById("bibleReadBtn").addEventListener("click", () => {
+      const k = todayKey();
+      state.bibleReadDays = state.bibleReadDays.includes(k)
+        ? state.bibleReadDays.filter(x => x !== k)
+        : [...state.bibleReadDays, k];
+      saveState();
+    });
+
+    document.querySelectorAll("[data-save]").forEach(btn => {
+      btn.addEventListener("click", () => { state.savings += Number(btn.dataset.save); saveState(); });
+    });
+
+    document.getElementById("todoForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const inp = document.getElementById("todoInput");
+      state.todos.push({ text: inp.value.trim(), done: false });
+      inp.value = "";
+      saveState();
+    });
+
+    document.getElementById("todoList").addEventListener("click", e => {
+      if (e.target.dataset.td !== undefined) state.todos[e.target.dataset.td].done ^= 1;
+      if (e.target.dataset.tx !== undefined) state.todos.splice(e.target.dataset.tx, 1);
+      saveState();
+    });
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        ["list", "pantry", "recipes"].forEach(name => {
+          document.getElementById("tab-" + name).classList.toggle("hidden", tab.dataset.tab !== name);
+        });
+      });
+    });
+
+    document.getElementById("shopForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const inp = document.getElementById("shopInput");
+      state.shop.push(inp.value.trim());
+      inp.value = "";
+      saveState();
+    });
+
+    document.getElementById("shopList").addEventListener("click", e => {
+      const idx = e.target.dataset.sm;
+      if (idx === undefined) return;
+      const [name] = state.shop.splice(idx, 1);
+      state.pantry.push({ name, days: 7, expires: Date.now() + 7 * 86400000 });
+      saveState();
+    });
+
+    document.getElementById("pantryForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("pantryName").value.trim();
+      const days = Math.max(1, Number(document.getElementById("pantryDays").value) || 7);
+      state.pantry.push({ name, days, expires: Date.now() + days * 86400000 });
+      document.getElementById("pantryName").value = "";
+      saveState();
+    });
+
+    document.getElementById("pantryList").addEventListener("click", e => {
+      if (e.target.dataset.px !== undefined) { state.pantry.splice(e.target.dataset.px, 1); saveState(); }
+    });
+
+    document.getElementById("recipeList").addEventListener("click", e => {
+      if (!e.target.dataset.miss) return;
+      for (const m of e.target.dataset.miss.split(",")) {
+        if (!state.shop.includes(m)) state.shop.push(m);
+      }
+      saveState();
+    });
+
+    document.getElementById("icsInput").addEventListener("change", async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      state.deadlines = [...parseICS(await f.text()), ...state.deadlines];
+      saveState();
+    });
+    document.getElementById("icsFilter").addEventListener("input", render);
+    document.getElementById("icsList").add
