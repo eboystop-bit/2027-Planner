@@ -148,7 +148,6 @@
       </section>
     </div>
   </div>
-
   <script>
     const STORAGE_KEY = "planner_2027_v1";
     const USFM = { "romeinen": "ROM", "johannes": "JHN", "hebreeën": "HEB", "efeziërs": "EPH", "psalm": "PSA" };
@@ -358,4 +357,35 @@
       saveState();
     });
     document.getElementById("icsFilter").addEventListener("input", render);
-    document.getElementById("icsList").add
+    document.getElementById("icsList").addEventListener("click", e => {
+      const id = e.target.dataset.id;
+      if (!id) return;
+      const d = state.deadlines.find(x => x.id === id);
+      if (d) d.done = !d.done;
+      saveState();
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "2027-planner-backup.json";
+      a.click();
+    });
+
+    document.getElementById("importBtn").addEventListener("click", () => document.getElementById("importFile").click());
+    document.getElementById("importFile").addEventListener("change", async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      state = { ...defaultState(), ...JSON.parse(await f.text()) };
+      saveState();
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    render();
+  </script>
+</body>
+</html>
